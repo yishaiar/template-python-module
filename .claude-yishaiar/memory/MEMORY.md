@@ -30,3 +30,9 @@ FastAPI services (`contactability`, `translation`, `libpostal_parser`,
 - Type hints required on all function signatures; no bare `except`
 - Tests: `unittest.TestCase` / `unittest.IsolatedAsyncioTestCase`, no
   `conftest.py`, `MockModelLoader` for model-dependent tests
+
+## Feature Memory Files
+
+- [Layered Orchestrator Pattern](architecture_layered_pipeline.md) —
+  reusable pipeline architecture (orchestrator inheritance + stage
+  composition), generalized beyond this repo
