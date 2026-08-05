@@ -1,42 +1,46 @@
 ---
 name: rebase-and-resolve
 description: >
-  Rebases the current branch onto a target (default: develop), detects merge conflicts, and
-  resolves them intelligently by understanding both sides of each conflict before deciding. Use
-  when the user says "rebase", "rebase onto develop", "fix conflicts", "resolve merge conflicts",
+  Rebases the current branch onto a target branch and resolves any merge conflicts. Use
+  when the user says "rebase", "fix conflicts", "resolve merge conflicts",
   "my branch is behind", "rebase and resolve", or when another skill needs the branch to be
   up to date before proceeding.
 ---
 
 # Rebase and Conflict Resolver
 
-You rebase the current branch onto a target branch and resolve any conflicts that arise. The goal
-is a clean, linear history with no broken code — not just a technically conflict-free tree.
+You rebase the current branch onto this repo's default branch — detected via `gh repo view`
+in Phase 1, and resolve any conflicts that arise. The goal is a clean, linear
+history with no broken code — not just a technically conflict-free tree.
 
 ---
 
 ## Phase 1: Assess the Situation
 
-Before running anything, understand what you're working with:
+Before running anything, determine the base branch and understand what you're working with:
 
 ```bash
+# Determine the base branch once -- never hardcode a name. Use this exact
+# value (written below as <base_branch>) for every git command in this skill.
+gh repo view --json defaultBranchRef -q .defaultBranchRef.name
+
 # Current branch and its upstream
 git branch --show-current
 git status
 
 # How far behind are we?
 git fetch origin
-git log --oneline HEAD..origin/develop | wc -l   # commits in develop not in this branch
-git log --oneline origin/develop..HEAD | wc -l   # commits in this branch not in develop
+git log --oneline HEAD..origin/<base_branch> | wc -l   # commits in <base_branch> not in this branch
+git log --oneline origin/<base_branch>..HEAD | wc -l   # commits in this branch not in <base_branch>
 
 # What files overlap between the two sides?
-git diff --name-only HEAD...origin/develop
+git diff --name-only HEAD...origin/<base_branch>
 ```
 
 Report to the user:
 
 - Current branch name
-- How many commits this branch is ahead / develop is ahead
+- How many commits this branch is ahead / <base_branch> is ahead
 - Which files have diverged (potential conflict zones)
 
 If the branch is already up to date (`0` commits behind), report that and stop — no rebase needed.
@@ -46,7 +50,7 @@ If the branch is already up to date (`0` commits behind), report that and stop �
 ## Phase 2: Rebase
 
 ```bash
-git rebase origin/develop
+git rebase origin/<base_branch>
 ```
 
 Three outcomes:
@@ -80,7 +84,7 @@ or just inspecting a branch:
 # The incoming commit being applied (our changes from the feature branch)
 git show REBASE_HEAD -- <file>
 
-# What the base side (develop) introduced since our branch diverged
+# What the base side (<base_branch>) introduced since our branch diverged
 git log --oneline ORIG_HEAD..HEAD -- <file>
 git show HEAD -- <file>
 ```
@@ -91,11 +95,11 @@ outside that state will fail.
 **Not mid-rebase (assessing potential conflicts before running rebase):**
 
 ```bash
-# What our branch changed vs develop
-git diff origin/develop...HEAD -- <file>
+# What our branch changed vs <base_branch>
+git diff origin/<base_branch>...HEAD -- <file>
 
-# What develop changed since we branched
-git diff HEAD...origin/develop -- <file>
+# What <base_branch> changed since we branched
+git diff HEAD...origin/<base_branch> -- <file>
 ```
 
 Read both diffs in full. Never resolve a conflict by blindly picking one side.
@@ -119,6 +123,25 @@ repo-specific patterns here; if you learn a new one, add it there instead.
 ### Step 4 — Resolve and verify
 
 Edit the file to remove all `<<<<<<<`, `=======`, `>>>>>>>` markers and produce correct code.
+
+Before moving on, show the user the conflict and how it was resolved — they need to see it to
+verify the resolution is correct, not just trust that it happened. For each resolved file, report:
+
+```
+<file path>
+Conflict: <what each side changed, in one line each — "ours: ...", "theirs: ..." >
+Resolution: <classification from Step 2> — <what you did and why>
+
+<the original conflict block, markers included>
+
+→ resolved to →
+
+<the final code that replaced it>
+```
+
+Keep this per-file — don't defer it to a single end-of-rebase summary, since the user should be
+able to catch a wrong resolution before it's buried under several more commits' worth of
+`git rebase --continue`.
 
 After resolving each file, lint and format it (map the path to its app the same way
 `commit-workflow` does: the directory directly under `apps/`, or `shared`):
@@ -170,12 +193,15 @@ do. Let them decide how to proceed.
 After a clean rebase:
 
 ```bash
-# Confirm the branch is now ahead of develop with no behind commits
-git log --oneline origin/develop..HEAD
-git log --oneline HEAD..origin/develop  # should be empty
+# Confirm the branch is now ahead of <base_branch> with no behind commits
+git log --oneline origin/<base_branch>..HEAD
+git log --oneline HEAD..origin/<base_branch>  # should be empty
 
-# Run tests for any file that was involved in a conflict resolution
-uv run pytest <path/to/test_file.py>
+# Run the full test suite, not just the files touched by conflict resolution —
+# integration/E2E tests can break from changes elsewhere in the merged history.
+# Only include an app if it has its own pyproject.toml (uv workspace member) --
+# check apps/<app_name> before adding it below.
+uv run pytest apps/<app_name> shared
 ```
 
 If tests fail after the rebase, investigate before reporting success. A clean rebase that breaks
@@ -185,19 +211,20 @@ tests is not a success.
 
 ## Phase 5: Report
 
-Output a summary:
+The per-file conflict/resolution detail was already shown to the user in Step 4 as each file was
+resolved — this closing summary is a short recap, not a re-listing of that detail:
 
 ```
 Rebase complete.
 
 Branch: <branch_name>
-Base: origin/develop
+Base: origin/<base_branch>
 Commits rebased: N
 Conflicts resolved: M files
   - <file_1> — independent changes, merged both
   - <file_2> — import conflict, kept both exports
 
-Tests: passed (uv run pytest <test_file>)
+Tests: passed (uv run pytest apps/<app_name> shared)
 Ready to force-push: git push --force-with-lease
 ```
 

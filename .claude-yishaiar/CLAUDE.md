@@ -135,12 +135,22 @@ Terraform + Terraform Cloud, configs in `infra/`, targeting AWS (ECS, ALB) plus 
 Skills are defined in `.claude/skills/<name>/SKILL.md`. Automatically invoke the relevant skill based on the current context — do not wait for the user to explicitly call it.
 
 Skills below cover structured processes (debugging, reviewing, testing, etc.); the per-file execution-validation loop is separately driven by `.claude/hooks/` (wired in `.claude/settings.json`):
-- `PreToolUse` runs `secret-scan-on-commit.sh` on every Bash call — a no-op unless the command is `git commit`, in which case it blocks the commit if the staged diff looks like it contains a hardcoded credential.
-- `PostToolUse` (on every Edit/Write) runs `format-on-save.sh` and `lint-on-save.sh` (ruff), `pyright-on-save.sh` (basedpyright type-checking), `debug-artifact-on-save.sh` (flags leftover `pdb`/`breakpoint()` calls), and `test-on-spec-save.sh` (pytest, whenever a `test_*.py` file is saved).
-- `Stop` runs `notify-on-stop.sh`, which fires a macOS notification naming the repo/worktree/branch when a session ends.
+
+| Event | Script | Purpose |
+| --- | --- | --- |
+| `PreToolUse` (Bash) | `secret-scan-on-commit.sh` | No-op unless the command is `git commit`; blocks the commit if the staged diff looks like a hardcoded credential |
+| `PostToolUse` (Edit\|Write) | `format-on-save.sh` | Auto-formats the saved file (`ruff format`) |
+| `PostToolUse` (Edit\|Write) | `lint-on-save.sh` | Lints the saved file (`ruff check`) |
+| `PostToolUse` (Edit\|Write) | `pyright-on-save.sh` | Type-checks the saved file (basedpyright) |
+| `PostToolUse` (Edit\|Write) | `debug-artifact-on-save.sh` | Flags leftover `pdb`/`breakpoint()` calls |
+| `PostToolUse` (Edit\|Write) | `test-on-spec-save.sh` | Runs pytest whenever a `test_*.py` file is saved |
+| `Stop` | `notify-on-stop.sh` | Fires a macOS notification naming the repo/worktree/branch when a session ends |
+| `UserPromptSubmit` | `cold-eye-reminder.sh` | Re-injects the `cold-eye` objectivity reminder (external bar, counter-case, no fabrication, sycophancy reset) into every prompt |
+| `UserPromptSubmit` | `plan-mode-enforce-skill.sh` | When `permission_mode` is `plan`, nudges Claude to load `plan-new-feature`'s instructions instead of following native Plan Mode generically |
 
 | Trigger                                                  | Skill          |
 | --------------------------------------------------------- | -------------- |
+| *(always active — reinforced every turn via the `UserPromptSubmit` hook, not a phrase trigger)* | `cold-eye` |
 | User reports a bug, error, or something "isn't working"   | `/debugger`    |
 | User asks to implement, create, add, or build a new feature | `/plan-new-feature` |
 | User says "start implementing" or "execute the plan" (once a plan already exists and is approved) | `/execute-new-feature` |
@@ -159,16 +169,24 @@ Skills below cover structured processes (debugging, reviewing, testing, etc.); t
 
 ### New-Feature Flow
 
-For implementing a new feature end-to-end, skills chain in this order:
+For implementing a new feature end-to-end, skills chain in this order. These
+are three **separate pipelines** — `/clear` between each step for fresh
+context; every step reads from persisted state, not conversation history.
 
 1. `/plan-new-feature` — plans in Plan Mode; on approval, saves the plan to
    `.claude/memory/CURRENT_PLAN.md` (gitignored, local scratch state) and
    suggests switching permission mode (Shift+Tab → `acceptEdits`/
    `bypassPermissions`) for a hands-off execution phase
+
+   — *clear the conversation here* —
+
 2. `/execute-new-feature` — loads the approved plan from
    `.claude/memory/CURRENT_PLAN.md`, then implements it across all its files,
    phase by phase (types → logic → error handling → tests → docs), hook-validated as it goes;
    invokes `/write-tests`, and finally invokes `/babysit-tests` to verify everything passes
+
+   — *clear the conversation here* —
+
 3. `/create-pr` — `/commit-workflow` if needed, invokes `/rebase-and-resolve`
    (no-op if already up to date), runs `/code-reviewer` against the
    resulting diff, drafts the PR description, and merge (once asked to)

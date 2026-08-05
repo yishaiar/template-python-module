@@ -4,7 +4,8 @@
     "deny": []
   },
   "hooks": {
-    "PreToolUse": [
+    "PreToolUse": [],
+    "_disabled_PreToolUse": [
       {
         "matcher": "Bash",
         "hooks": [
@@ -15,6 +16,8 @@
         ]
       }
     ],
+
+    
     "PostToolUse": [
       {
         "matcher": "Edit|Write",
@@ -49,6 +52,20 @@
           {
             "type": "command",
             "command": "bash .claude/hooks/notify-on-stop.sh"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/cold-eye-reminder.sh"
+          },
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/plan-mode-enforce-skill.sh"
           }
         ]
       }

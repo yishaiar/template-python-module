@@ -10,7 +10,7 @@ description: |
 
 ## Process
 1. **Commit first** — if anything's uncommitted, invoke `commit-workflow`
-2. **Sync if needed** — invoke `rebase-and-resolve` (target: `develop`); it reports and stops on its own if already up to date
+2. **Sync if needed** — invoke `rebase-and-resolve` (target: the repo's default branch, `<base>` below); it reports and stops on its own if already up to date
 3. **Code review** — invoke `code-reviewer` on the diff vs base; fix any Must-fix/Should-fix findings in a follow-up commit
 4. **Review the diff** — `git diff origin/<base>...HEAD` (every commit since diverging, not just the latest)
 5. **Identify the type of change**:

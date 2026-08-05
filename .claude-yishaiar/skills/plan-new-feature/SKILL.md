@@ -16,7 +16,7 @@ already active.
 1. **Clarify before planning** — if the requirement is ambiguous, ask 1–2
    focused questions before drafting anything
 2. **Check for app-specific conventions** — read the touched app's own
-   `CLAUDE.md` (e.g. `apps/contactability/CLAUDE.md`) before planning
+   `CLAUDE.md` (e.g. `apps/<app_name>/CLAUDE.md`) before planning
 3. **Enumerate the touchpoints** — which files/layers change, in what
    order, and what new types/schemas are needed
 4. **Enumerate the tests needed** — at least one happy path + one failure

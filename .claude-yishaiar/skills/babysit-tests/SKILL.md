@@ -72,7 +72,7 @@ Read each failure and categorize it:
 ### Stop and report
 
 - **Real logic regression** — the test is correct and the source is wrong. Report the suspected cause and stop.
-- **Infrastructure failure** — a DB/S3 connection error, missing model file, or a dependent service not running (e.g. `libpostal_parser` for location-cleaning tests). Report and suggest checking the dev environment.
+- **Infrastructure failure** — a DB/S3 connection error, missing model file, or a dependent service not running. Report and suggest checking the dev environment.
 - **More than 5 files need changes** — scope is too broad. Summarize and ask the user how to proceed.
 
 ## Step 5 — Loop
